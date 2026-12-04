@@ -95,6 +95,7 @@
   <div class="tools">
     <span id="fileStatus" style="font-size:13px;margin-right:6px">Nincs kapcsolat a Google Drive-val</span>
     <button id="linkBtn">Bejelentkezés Google-lel</button>
+    <button id="versionsBtn" title="A Drive-fájl korábbi változatai">Korábbi verziók</button>
     <button id="exportBtn">Exportálás</button>
     <button id="importBtn">Importálás</button>
     <input type="file" id="importFile" accept=".json" hidden>
@@ -201,6 +202,12 @@
   </section>
 </main>
 <div id="tip"></div>
+<dialog id="verDlg" style="border:1px solid var(--line);border-radius:10px;max-width:640px;width:95%">
+  <h2>Korábbi verziók</h2>
+  <p style="color:var(--muted);font-size:13px">A Google Drive a fájl korábbi változatait kb. 30 napig őrzi meg, a biztonsági mentéseket pedig külön fájlként.</p>
+  <table><tbody id="verList"></tbody></table>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" onclick="this.closest('dialog').close()">Bezárás</button></div>
+</dialog>
 <main id="tab-doubles" hidden>
   <section class="card">
     <div class="row" style="justify-content:space-between">
@@ -320,10 +327,18 @@ async function loadFromDrive() {
   const [f, data] = [await meta(), await readRemote()];
   const remoteChanged = knownVersion && String(f.version) !== knownVersion;
   if (isEmpty(data) && (matches.length || doubles.sessions.length)) { await writeDrive(true); return; } // first upload
+  if (!knownVersion && !isEmpty(data)) {
+    // This device has never synced with this file: Drive always wins, the local copy is only backed up.
+    if (matches.length || doubles.sessions.some(x => Object.values(x.attend || {}).some(Boolean))) await backup('eszkoz-elso-szinkron', payload());
+    applyPayload(data); saveLocal(); setKnown(f.version); setPending(false); render(); setPending(false);
+    setStatus('Betöltve a Google Drive-ról ✓'); return;
+  }
   if (pending()) {
     if (!remoteChanged) { await writeDrive(true); return; }          // only we changed → upload ours
     await backup('utkozes-drive', data); await backup('utkozes-helyi', payload());
     if (resolveConflict()) { setKnown(f.version); await writeDrive(true); return; }
+  } else if (remoteChanged && (matches.length || doubles.sessions.length)) {
+    await backup('helyi-felulirva', payload()); // Drive changed elsewhere: keep a copy of what this device had
   }
   applyPayload(data); saveLocal(); render(); setKnown(f.version); setPending(false);
   setStatus('Szinkronizálva a Google Drive-val ✓');
@@ -331,6 +346,7 @@ async function loadFromDrive() {
 
 async function writeDrive(force) {
   if (!fileId || !tokenValid()) { if (signedInBefore()) needLogin(); return; }
+  if (!knownVersion && !force) return; // never overwrite Drive before the first successful load on this device
   try {
     setStatus('Mentés a Google Drive-ra…');
     const f = await meta();
@@ -366,6 +382,31 @@ async function monthlyBackup() {
     localStorage.setItem('tennis-backup-month', month);
   } catch {}
 }
+
+// ---- restore an earlier version of the Drive file ----
+async function showVersions() {
+  if (!tokenValid() || !fileId) return alert('Előbb jelentkezz be Google-lel.');
+  const { revisions = [] } = await gapi(`https://www.googleapis.com/drive/v3/files/${fileId}/revisions?fields=revisions(id,modifiedTime,size)&pageSize=200`).then(r => r.json());
+  const { files = [] } = await gapi(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent("name contains 'tenisz-mentes' and trashed=false")}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=50`).then(r => r.json());
+  const opts = [
+    ...revisions.slice().reverse().map(r => ({ label: `Verzió ${new Date(r.modifiedTime).toLocaleString('hu-HU')}`, url: `https://www.googleapis.com/drive/v3/files/${fileId}/revisions/${r.id}?alt=media` })),
+    ...files.map(f => ({ label: `Mentés: ${f.name} (${new Date(f.modifiedTime).toLocaleString('hu-HU')})`, url: `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media` })),
+  ];
+  const sums = await Promise.all(opts.map(async o => { try { const d = JSON.parse(await gapi(o.url).then(r => r.text())); o.data = d;
+    const m = Array.isArray(d) ? d : d.matches || []; const ss = d.doubles?.sessions || [];
+    return `${m.length} meccs, ${ss.filter(x => Object.values(x.attend || {}).some(Boolean)).length} páros alkalom`; } catch { return 'nem olvasható'; } }));
+  $('#verList').innerHTML = opts.map((o, i) => `<tr><td>${esc(o.label)}</td><td>${sums[i]}</td><td>${o.data ? `<button data-restore="${i}">Visszaállítás</button>` : ''}</td></tr>`).join('') || '<tr><td class="empty">Nincs korábbi verzió.</td></tr>';
+  $('#verDlg')._opts = opts; $('#verDlg').showModal();
+}
+$('#versionsBtn').onclick = e => { e.stopPropagation(); showVersions().catch(err => alert('Hiba: ' + err.message)); };
+$('#verDlg').addEventListener('click', async e => {
+  const i = e.target.dataset.restore; if (i === undefined) return;
+  const o = $('#verDlg')._opts[i];
+  if (!confirm(`Visszaállítod ezt: ${o.label}?\nA jelenlegi állapotról előtte mentés készül a Drive-ra.`)) return;
+  await backup('visszaallitas-elott', payload());
+  applyPayload(o.data); saveLocal(); render(); await writeDrive(true);
+  $('#verDlg').close(); alert('Visszaállítva ✓');
+});
 
 // ---- sign-in, with quiet renewal ----
 function needLogin() {
