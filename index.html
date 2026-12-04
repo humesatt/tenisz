@@ -737,16 +737,7 @@ function freezePast(code) {
   for (const s of doubles.sessions) if (s.date < today)
     for (const [p, c] of Object.entries(s.attend)) if (c === code && s.prices?.[p] == null) (s.prices ||= {})[p] = r.cost;
 }
-// One-time: fill in the players' e-mail addresses (only where empty; later edits are kept)
-const SEED_EMAILS = { Laci: 'papplaczko@gmail.com', Csabi: 'hcsdb@hotmail.com', Dezső: 'detoth@gmail.com', Árpi: 'varpa@freemail.hu' };
-function seedEmails() {
-  if (doubles.emailsSeeded) return;
-  doubles.emails ||= {};
-  for (const [p, e] of Object.entries(SEED_EMAILS)) if (!doubles.emails[p]) doubles.emails[p] = e;
-  doubles.emailsSeeded = true; save();
-}
 function renderDoubles() {
-  seedEmails();
   ensureMonth($('#dMonth').value);
   const month = $('#dMonth').value, P = doubles.players, rate = Object.fromEntries(doubles.rates.map(r => [r.code, r.cost]));
   const sess = doubles.sessions.filter(s => s.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
