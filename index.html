@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tenisz napló</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#3a6b35">
+<style>
+  :root { --bg:#f4f6f1; --card:#fff; --ink:#1d2a1f; --muted:#6b776d; --win:#2f8f46; --loss:#c0392b; --accent:#3a6b35; --line:#e1e6dd; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--accent); color:#fff; padding:16px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  header h1 { margin:0; font-size:20px; }
+  header .tools button { background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.4); }
+  main { max-width:1000px; margin:0 auto; padding:20px; display:grid; gap:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  h2 { margin:0 0 12px; font-size:16px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; }
+  .stat { border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .stat .v { font-size:26px; font-weight:700; }
+  .stat .l { color:var(--muted); font-size:13px; }
+  form { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; align-items:end; }
+  label { font-size:13px; color:var(--muted); display:grid; gap:4px; }
+  input, select { padding:8px; border:1px solid var(--line); border-radius:6px; font:inherit; color:var(--ink); }
+  button { padding:8px 14px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; font:inherit; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--accent); }
+  button.del { background:transparent; border:none; color:var(--loss); padding:4px 8px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; cursor:pointer; user-select:none; }
+  .W { color:var(--win); font-weight:700; } .L { color:var(--loss); font-weight:700; }
+  .bar { height:8px; background:var(--loss); border-radius:4px; overflow:hidden; min-width:80px; }
+  .bar > div { height:100%; background:var(--win); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .empty { color:var(--muted); padding:12px 0; }
+  .form-dots span { display:inline-block; width:22px; text-align:center; font-size:12px; font-weight:700; border-radius:3px; color:#fff; margin-right:2px; }
+  .form-dots .W { background:var(--win); color:#fff; } .form-dots .L { background:var(--loss); color:#fff; }
+  .tabs { display:flex; gap:4px; max-width:1000px; margin:16px auto 0; padding:0 20px; }
+  .tabs button { background:transparent; color:var(--accent); border:1px solid var(--line); border-bottom:none; border-radius:8px 8px 0 0; }
+  .tabs button.active { background:var(--card); font-weight:700; }
+  main[hidden] { display:none; }
+  .grid td, .grid th { text-align:center; }
+  .grid td:first-child, .grid th:first-child { text-align:left; }
+  .guest { font-size:10px; padding:1px 4px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--muted); margin-left:2px; vertical-align:middle; }
+  .guest.on { background:#ffb300; border-color:#ffb300; color:#fff; font-weight:700; }
+  .ballbtn { background:transparent; border:1px dashed var(--line); border-radius:50%; width:34px; height:34px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+  .ballbtn.on { border:none; }
+  .ballbtn .off { color:var(--muted); font-size:16px; }
+  .legend { display:inline-flex; gap:12px; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+  .legend span { display:inline-flex; gap:4px; align-items:center; }
+  .grid tfoot td { font-weight:700; }
+  .grid tfoot tr.money td { background:#c9f0c1; }
+  .switch { position:relative; display:inline-block; width:40px; height:22px; vertical-align:middle; }
+  .switch input { opacity:0; width:0; height:0; }
+  .switch span { position:absolute; inset:0; background:#d9534f; border-radius:22px; transition:.2s; cursor:pointer; }
+  .switch span::before { content:''; position:absolute; width:16px; height:16px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+  .switch input:checked + span { background:var(--win); }
+  .switch input:checked + span::before { transform:translateX(18px); }
+  .paid td { font-size:12px; font-weight:400 !important; }
+  .chip { display:inline-flex; gap:4px; align-items:center; border:1px solid var(--line); border-radius:14px; padding:2px 4px 2px 10px; font-size:13px; }
+  .sets { display:flex; gap:6px; align-items:center; }
+  .sets input { width:46px; padding:6px; text-align:center; }
+  .sets .set { display:flex; gap:2px; align-items:center; border:1px solid var(--line); border-radius:6px; padding:2px 4px; }
+  .sets .set.won { border-color:var(--win); background:#eef7ec; }
+  .sets .set.lost { border-color:var(--loss); background:#fbeeec; }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+  .chart h3 { font-size:14px; margin:0 0 2px; }
+  .chart .sub { font-size:12px; color:var(--muted); margin:0 0 6px; }
+  .chart svg { width:100%; height:auto; display:block; overflow:visible; }
+  .chart .lg { display:flex; gap:12px; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .chart .lg i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  .chart rect.hit:hover + rect, .chart rect.bar:hover { opacity:.8; }
+  #tip { position:fixed; pointer-events:none; background:#1d2a1f; color:#fff; font-size:12px; padding:6px 8px; border-radius:6px; z-index:10; display:none; white-space:nowrap; }
+  #oppCard[hidden] { display:none; }
+  @media (max-width: 640px) {
+    header { padding:10px 12px; } header h1 { font-size:17px; }
+    header .tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    header .tools button { padding:6px 10px; font-size:13px; }
+    main { padding:10px; gap:12px; } .card { padding:12px; }
+    .tabs { padding:0 10px; margin-top:10px; }
+    table { font-size:13px; } th, td { padding:6px 4px; }
+    section.card > table, #history { display:block; overflow-x:auto; }
+    .ballbtn { width:30px; height:30px; }
+    .row > span { flex-basis:100%; }
+  }
+</style>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+<header>
+  <h1>🎾 Tenisz napló</h1>
+  <div class="tools">
+    <span id="fileStatus" style="font-size:13px;margin-right:6px">Nincs kapcsolat a Google Drive-val</span>
+    <button id="linkBtn">Bejelentkezés Google-lel</button>
+    <button id="exportBtn">Exportálás</button>
+    <button id="importBtn">Importálás</button>
+    <input type="file" id="importFile" accept=".json" hidden>
+  </div>
+</header>
+<nav class="tabs">
+  <button data-tab="singles" class="active">Egyéni</button>
+  <button data-tab="doubles">Páros Tél</button>
+</nav>
+<main id="tab-singles">
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Összesítés</h2>
+      <div class="row" style="margin:0">
+        <label style="display:flex;align-items:center;gap:4px">Ettől <input type="date" id="fFrom"></label>
+        <label style="display:flex;align-items:center;gap:4px">Eddig <input type="date" id="fTo"></label>
+        <select id="fLoc"><option value="">Minden helyszín</option></select>
+        <button class="ghost" id="fReset">Szűrők törlése</button>
+      </div>
+    </div>
+    <p id="fInfo" style="color:var(--muted);font-size:13px;margin:0 0 10px"></p>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="formTitle">Új meccs</h2>
+    <form id="matchForm">
+      <label>Dátum <input type="date" name="date" required></label>
+      <label>Ellenfél <input name="opponent" list="opps" required placeholder="Név"></label>
+      <datalist id="opps"></datalist>
+      <label>Eredmény (a szettekből magától)
+        <select name="result"><option value="W">Győzelem</option><option value="L">Vereség</option></select>
+      </label>
+      <label style="grid-column:span 2">Játszmák (én – ellenfél)
+        <div class="sets" id="setInputs">
+          <span class="set" data-set="0"><input type="number" min="0" max="20" data-me="0" placeholder="1.">–<input type="number" min="0" max="20" data-op="0"></span>
+          <span class="set" data-set="1"><input type="number" min="0" max="20" data-me="1" placeholder="2.">–<input type="number" min="0" max="20" data-op="1"></span>
+          <span class="set" data-set="2"><input type="number" min="0" max="20" data-me="2" placeholder="3.">–<input type="number" min="0" max="20" data-op="2"></span>
+          <span id="setHint" style="font-size:12px;color:var(--muted)"></span>
+        </div>
+        <input type="hidden" name="score">
+      </label>
+      <label>Helyszín
+        <select name="location"><option>Pallag</option><option>DEAC</option></select>
+      </label>
+      <label>Költség (Ft) <input name="cost" type="number" min="0" step="50" placeholder="pl. 5000"></label>
+      <label>Megjegyzés <input name="notes" placeholder="nem kötelező"></label>
+      <div class="row" style="margin:0">
+        <button type="submit" id="saveBtn">Mentés</button>
+        <button type="button" class="ghost" id="cancelEdit" hidden>Mégse</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Egymás elleni mérleg</h2>
+    <table>
+      <thead><tr><th>Ellenfél</th><th>Meccs</th><th>Gy–V</th><th>Győzelem %</th><th></th><th>Utolsó 5</th><th>Utoljára</th></tr></thead>
+      <tbody id="h2h"></tbody>
+    </table>
+  </section>
+
+  <section class="card" id="oppCard" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0" id="oppTitle"></h2>
+      <button class="ghost" id="oppClose">Bezárás</button>
+    </div>
+    <div class="stats" id="oppStats"></div>
+    <div class="charts" style="margin-top:14px;max-width:420px">
+      <div class="chart"><h3>Eredmények időrendben</h3><p class="sub">Szett-különbség meccsenként</p><div id="oppChart"></div></div>
+    </div>
+    <table style="margin-top:10px">
+      <thead><tr><th>Dátum</th><th>Eredmény</th><th>Játszmák</th><th>Helyszín</th><th>Megjegyzés</th></tr></thead>
+      <tbody id="oppList"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Grafikonok</h2>
+    <div class="charts">
+      <div class="chart"><h3>Győzelmi arány havonta</h3><p class="sub">Győzelmek aránya az adott hónap meccseiből</p><div id="chWin"></div></div>
+      <div class="chart"><h3>Költség havonta</h3><p class="sub">Ft, összesen</p><div id="chCost"></div></div>
+      <div class="chart"><h3>Eredmények helyszínenként</h3><div class="lg"><span><i style="background:var(--win)"></i>Győzelem</span><span><i style="background:var(--loss)"></i>Vereség</span></div><div id="chLoc"></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Költségek</h2>
+    <div class="stats">
+      <div><h3 style="font-size:14px;margin:0 0 6px">Havonta</h3><table id="costMonth"></table></div>
+      <div><h3 style="font-size:14px;margin:0 0 6px">Helyszínenként</h3><table id="costLoc"></table></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Meccsek listája</h2>
+    <div class="row">
+      <input id="search" placeholder="Szűrés ellenfélre vagy helyszínre…">
+    </div>
+    <table>
+      <thead><tr><th>Dátum</th><th>Ellenfél</th><th>Eredmény</th><th>Játszmák</th><th>Helyszín</th><th>Költség</th><th>Megjegyzés</th><th></th></tr></thead>
+      <tbody id="history"></tbody>
+    </table>
+  </section>
+</main>
+<div id="tip"></div>
+<main id="tab-doubles" hidden>
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Páros alkalmak</h2>
+      <div class="row" style="margin:0">
+        <button class="ghost" id="prevMonth">◀</button>
+        <input type="month" id="dMonth">
+        <button class="ghost" id="nextMonth">▶</button>
+        <button id="mailBtn" title="Gmail piszkozat a játékosoknak a havi táblázattal">✉ Levél a játékosoknak</button>
+      </div>
+    </div>
+    <div class="row">
+      <input type="date" id="dDate">
+      <select id="dDefault"></select>
+      <button id="addSession">+ Alkalom</button>
+      <span style="color:var(--muted);font-size:13px">A hétfői és szombati alkalmak automatikusan bekerülnek. Kattints egy cellára: üres → labdák sorban → üres. Extra alkalomnál mindenki a kiválasztott labdát kapja. A labda melletti „+1” gombbal jelölheted, ha valaki vendéget hozott és ő fizet érte (×2).</span>
+    </div>
+    <div class="row"><div class="legend" id="dLegend"></div>
+    </div>
+    <div style="overflow-x:auto"><table class="grid" id="dGrid"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Játékosok</h2>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Pipáld be, ki melyik napon jár fixen – az új (és mai vagy későbbi) alkalmaknál automatikusan bejelölődik.</p>
+    <div class="row" id="dPlayers"></div>
+    <div class="row"><input id="newPlayer" placeholder="Új játékos neve"><button id="addPlayer">Hozzáadás</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Díjak (1 alkalom / fő)</h2>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Ha egy árat módosítasz, az a mai naptól érvényes – a korábbi alkalmak a régi áron maradnak.</p>
+    <table id="dRates"></table>
+    <div class="row" style="margin-top:10px">
+      <input id="rColor" type="color" value="#ab47bc" title="Labda színe" style="width:48px;height:36px;padding:2px">
+      <input id="rLabel" placeholder="Leírás (pl. péntek pálya)">
+      <input id="rCost" type="number" placeholder="Ft" style="width:110px">
+      <button id="addRate">Díj hozzáadása</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const KEY = 'tennis-tracker-matches';
+let matches = JSON.parse(localStorage.getItem(KEY) || '[]');
+let editingId = null;
+const DKEY = 'tennis-tracker-doubles';
+const defaultDoubles = () => ({
+  players: ['Árpi', 'Csabi', 'Laci', 'Döme', 'Dezső'],
+  rates: [
+    { code: 'X', label: 'hétfő 5000 Ft pálya + 400 Ft labda', cost: 5400 },
+    { code: 'Y', label: 'szombat 4250 Ft pálya', cost: 4250 },
+    { code: 'H', label: 'hétfő 5000 Ft pálya', cost: 5000 },
+  ],
+  sessions: [],
+});
+let doubles = JSON.parse(localStorage.getItem(DKEY) || 'null') || defaultDoubles();
+const payload = () => ({ matches, doubles });
+function applyPayload(data) {
+  if (Array.isArray(data)) { matches = data; return; } // old format: matches only
+  if (Array.isArray(data?.matches)) matches = data.matches;
+  if (data?.doubles?.players) doubles = data.doubles;
+}
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---- Google Drive storage ----
+// Paste your OAuth Client ID here (see SETUP.md):
+const GOOGLE_CLIENT_ID = '1055833107010-5s8jbs1namlp8mfa6gq6c86a4den4uv6.apps.googleusercontent.com';
+const DRIVE_FILE_NAME = 'tennis-matches.json';
+let token = null, tokenExp = 0, fileId = localStorage.getItem('tennis-drive-file-id'), tokenClient = null, saveTimer = null, renewing = false;
+// version of the Drive file we last loaded or wrote – used to detect changes made on another device
+let knownVersion = localStorage.getItem('tennis-drive-version') || '';
+const setKnown = v => { knownVersion = String(v || ''); localStorage.setItem('tennis-drive-version', knownVersion); };
+const pending = () => localStorage.getItem('tennis-pending') === '1';
+const setPending = on => on ? localStorage.setItem('tennis-pending', '1') : localStorage.removeItem('tennis-pending');
+const setStatus = (t, color = '#fff') => { $('#fileStatus').textContent = t; $('#fileStatus').style.color = color; };
+const signedInBefore = () => !!localStorage.getItem('tennis-drive-signed-in');
+const tokenValid = () => token && Date.now() < tokenExp;
+
+async function gapi(url, opts = {}) {
+  const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
+  if (r.status === 401) { token = null; needLogin(); throw new Error('auth'); }
+  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  return r;
+}
+const meta = () => gapi(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,trashed,version`).then(r => r.json());
+const readRemote = async () => { const t = await gapi(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`).then(r => r.text()); return t.trim() ? JSON.parse(t) : []; };
+const isEmpty = d => Array.isArray(d) ? !d.length : !(d.matches?.length || d.doubles?.sessions?.length);
+
+async function findOrCreateFile() {
+  if (fileId) {
+    try { const f = await meta(); if (f.trashed) throw 0; return false; }
+    catch (e) { if (e.message === 'auth') throw e; fileId = null; }
+  }
+  const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+  const { files } = await gapi(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&orderBy=modifiedTime desc`).then(r => r.json());
+  if (files.length) { fileId = files[0].id; localStorage.setItem('tennis-drive-file-id', fileId); setKnown(''); return false; }
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify({ name: DRIVE_FILE_NAME, mimeType: 'application/json' })], { type: 'application/json' }));
+  form.append('file', new Blob([JSON.stringify(payload(), null, 2)], { type: 'application/json' }));
+  const f = await gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version', { method: 'POST', body: form }).then(r => r.json());
+  fileId = f.id; localStorage.setItem('tennis-drive-file-id', fileId); setKnown(f.version); setPending(false);
+  return true;
+}
+
+// Ask what to do when both this device and Drive changed since the last sync
+function resolveConflict() {
+  return confirm('Ütközés: a Google Drive-on lévő adat megváltozott (pl. másik eszközről), és ezen a gépen is vannak még fel nem töltött módosítások.\n\n'
+    + 'OK = az EZEN A GÉPEN lévő adatot mentem a Drive-ra (a Drive-on lévő változás elvész)\n'
+    + 'Mégse = a DRIVE-on lévő adatot töltöm be (az itteni módosítás elvész)\n\n'
+    + 'Biztonsági mentés mindkettőről készül a Drive-ra.');
+}
+
+async function loadFromDrive() {
+  setStatus('Betöltés a Google Drive-ról…');
+  if (await findOrCreateFile()) { setStatus('Szinkronizálva a Google Drive-val ✓'); return; }
+  const [f, data] = [await meta(), await readRemote()];
+  const remoteChanged = knownVersion && String(f.version) !== knownVersion;
+  if (isEmpty(data) && (matches.length || doubles.sessions.length)) { await writeDrive(true); return; } // first upload
+  if (pending()) {
+    if (!remoteChanged) { await writeDrive(true); return; }          // only we changed → upload ours
+    await backup('utkozes-drive', data); await backup('utkozes-helyi', payload());
+    if (resolveConflict()) { setKnown(f.version); await writeDrive(true); return; }
+  }
+  applyPayload(data); saveLocal(); render(); setKnown(f.version); setPending(false);
+  setStatus('Szinkronizálva a Google Drive-val ✓');
+}
+
+async function writeDrive(force) {
+  if (!fileId || !tokenValid()) { if (signedInBefore()) needLogin(); return; }
+  try {
+    setStatus('Mentés a Google Drive-ra…');
+    const f = await meta();
+    if (!force && knownVersion && String(f.version) !== knownVersion) { await loadFromDrive(); return; } // changed elsewhere → resolve
+    const r = await gapi(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&fields=version`,
+      { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload(), null, 2) }).then(r => r.json());
+    setKnown(r.version); setPending(false);
+    setStatus('Mentve a Google Drive-ra ✓');
+    monthlyBackup();
+  } catch (e) { if (e.message !== 'auth') setStatus('Drive mentés sikertelen – a módosítás megmaradt, később újrapróbálja', '#ffd2cc'); }
+}
+
+// ---- backups: one copy per month, plus copies when a conflict is resolved ----
+async function backup(tag, data) {
+  const name = `tenisz-mentes-${tag}-${ymd(new Date())}-${Date.now() % 100000}.json`;
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify({ name, mimeType: 'application/json' })], { type: 'application/json' }));
+  form.append('file', new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  await gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
+}
+async function monthlyBackup() {
+  const month = ymd(new Date()).slice(0, 7), name = `tenisz-mentes-${month}.json`;
+  if (localStorage.getItem('tennis-backup-month') === month) return;
+  try {
+    const q = encodeURIComponent(`name='${name}' and trashed=false`);
+    const { files } = await gapi(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`).then(r => r.json());
+    if (!files.length) {
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify({ name, mimeType: 'application/json' })], { type: 'application/json' }));
+      form.append('file', new Blob([JSON.stringify(payload(), null, 2)], { type: 'application/json' }));
+      await gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
+    }
+    localStorage.setItem('tennis-backup-month', month);
+  } catch {}
+}
+
+// ---- sign-in, with quiet renewal ----
+function needLogin() {
+  $('#linkBtn').textContent = 'Bejelentkezés Google-lel';
+  setStatus(pending() ? 'Nem mentett módosítás – kattints bárhova a szinkronhoz' : 'Kattints bárhova a Drive szinkronhoz', '#ffe9a8');
+}
+function initClient() {
+  if (!window.google?.accounts?.oauth2) return false;
+  tokenClient ||= google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: 'https://www.googleapis.com/auth/drive.file',
+    callback: async resp => {
+      renewing = false;
+      if (resp.error) return setStatus('Sikertelen bejelentkezés', '#ffd2cc');
+      token = resp.access_token; tokenExp = Date.now() + (resp.expires_in - 120) * 1000;
+      localStorage.setItem('tennis-drive-signed-in', '1');
+      $('#linkBtn').textContent = 'Kijelentkezés';
+      try { await loadFromDrive(); } catch (e) { if (e.message !== 'auth') { setStatus('Drive hiba', '#ffd2cc'); alert('Google Drive hiba: ' + e.message); } }
+    },
+    error_callback: () => { renewing = false; needLogin(); },
+  });
+  return true;
+}
+function signIn(prompt) {
+  if (GOOGLE_CLIENT_ID.startsWith('PASTE')) return alert('Előbb add meg a Google Client ID-t az index.html-ben (lásd SETUP.md).');
+  if (!initClient()) return alert('A Google bejelentkezés nem töltődött be. Ellenőrizd az internetkapcsolatot, és hogy a helyi szerveren keresztül nyitottad-e meg (lásd SETUP.md).');
+  renewing = true; tokenClient.requestAccessToken({ prompt });
+}
+$('#linkBtn').onclick = e => {
+  e.stopPropagation();
+  if (tokenValid()) {
+    google.accounts.oauth2.revoke(token); token = null; localStorage.removeItem('tennis-drive-signed-in');
+    $('#linkBtn').textContent = 'Bejelentkezés Google-lel'; setStatus('Nincs kapcsolat a Google Drive-val');
+  } else signIn(signedInBefore() ? '' : 'consent');
+};
+// Browsers only allow the Google window after a click, so the first click anywhere renews the login quietly
+document.addEventListener('pointerdown', e => {
+  if (renewing || tokenValid() || !signedInBefore() || e.target.closest('#linkBtn')) return;
+  signIn('');
+}, true);
+setInterval(() => { if (token && !tokenValid()) { token = null; needLogin(); } }, 30000);
+window.addEventListener('load', () => { if (signedInBefore()) needLogin(); });
+window.addEventListener('beforeunload', e => { if (pending() && tokenValid()) { writeDrive(); } });
+
+const saveLocal = () => { localStorage.setItem(KEY, JSON.stringify(matches)); localStorage.setItem(DKEY, JSON.stringify(doubles)); };
+const save = () => { saveLocal(); setPending(true); clearTimeout(saveTimer); saveTimer = setTimeout(() => writeDrive(), 400); };
+const HU = { Singles: 'Egyes', Doubles: 'Páros', Hard: 'Kemény', Clay: 'Salak', Grass: 'Füves', Indoor: 'Fedett' };
+const huf = n => Math.round(n).toLocaleString('hu-HU') + ' Ft';
+const pct = (w, n) => n ? Math.round(w / n * 100) : 0;
+const byDateDesc = (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
+
+// One-time fix: every match up to 2026-12-03 was at Pallag and cost 8500 Ft.
+// Each match is marked once, so later edits are kept (also for data loaded from Drive).
+function migratePallag() {
+  let changed = false;
+  for (const m of matches) if (m.date <= '2026-12-03' && !m.pallagFix) { m.location = 'Pallag'; m.cost = '8500'; m.pallagFix = 1; changed = true; }
+  if (changed) save();
+}
+// ---- scores ----
+const parseScore = str => (str || '').trim().split(/[\s,;]+/).map(t => t.match(/^(\d+)[-:–](\d+)/)).filter(Boolean).map(m => [+m[1], +m[2]]);
+const setTotals = m => { const sets = parseScore(m.score); return { sw: sets.filter(([a, b]) => a > b).length, sl: sets.filter(([a, b]) => b > a).length, gw: sets.reduce((t, x) => t + x[0], 0), gl: sets.reduce((t, x) => t + x[1], 0), n: sets.length }; };
+function readSets() {
+  const f = $('#matchForm'), sets = [];
+  for (let i = 0; i < 3; i++) {
+    const a = f.querySelector(`[data-me="${i}"]`).value, b = f.querySelector(`[data-op="${i}"]`).value, el = f.querySelector(`[data-set="${i}"]`);
+    el.classList.toggle('won', a !== '' && b !== '' && +a > +b); el.classList.toggle('lost', a !== '' && b !== '' && +b > +a);
+    if (a !== '' && b !== '') sets.push([+a, +b]);
+  }
+  return sets;
+}
+function onSetInput() {
+  const sets = readSets(), w = sets.filter(([a, b]) => a > b).length, l = sets.filter(([a, b]) => b > a).length;
+  $('#matchForm').score.value = sets.map(([a, b]) => `${a}-${b}`).join(' ');
+  if (w !== l) $('#matchForm').result.value = w > l ? 'W' : 'L';
+  $('#setHint').textContent = sets.length ? `${w}:${l} szett → ${w > l ? 'győzelem' : w < l ? 'vereség' : 'döntetlen, válaszd ki'}` : '';
+}
+function fillSets(score) {
+  const sets = parseScore(score), f = $('#matchForm');
+  for (let i = 0; i < 3; i++) { f.querySelector(`[data-me="${i}"]`).value = sets[i]?.[0] ?? ''; f.querySelector(`[data-op="${i}"]`).value = sets[i]?.[1] ?? ''; }
+  onSetInput();
+}
+$('#setInputs').addEventListener('input', onSetInput);
+
+// ---- charts (inline SVG, one axis, hover tooltips) ----
+const tip = $('#tip');
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest?.('[data-tip]');
+  if (!t) { tip.style.display = 'none'; return; }
+  tip.innerHTML = t.dataset.tip; tip.style.display = 'block';
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY - 34) + 'px';
+});
+const HONAP_R = ['jan', 'febr', 'márc', 'ápr', 'máj', 'jún', 'júl', 'aug', 'szept', 'okt', 'nov', 'dec'];
+const monthLabel = k => `${HONAP_R[+k.slice(5) - 1]}${k.slice(5) === '01' ? ' ' + k.slice(2, 4) : ''}`;
+// Vertical bar chart. items: [{label, value, tip, color}] ; fmt formats axis ticks
+function barChart(items, { max, fmt = v => v, color = 'var(--accent)' } = {}) {
+  if (!items.length) return '<p class="empty">Nincs adat.</p>';
+  const W = 320, H = 170, L = 44, B = 22, T = 8, pw = W - L - 6, ph = H - B - T;
+  const top = max ?? (Math.max(...items.map(i => i.value)) || 1);
+  const ticks = [0, top / 2, top];
+  const step = pw / items.length, bw = Math.min(28, step - 2);
+  const y = v => T + ph - v / top * ph;
+  const r = Math.min(4, bw / 2);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">
+    ${ticks.map(t => `<line x1="${L}" x2="${W - 6}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${fmt(t)}</text>`).join('')}
+    ${items.map((it, i) => { const x = L + i * step + (step - bw) / 2, h = Math.max(0, it.value / top * ph), yy = T + ph - h;
+      const path = h > 0 ? `M${x},${T + ph} V${yy + Math.min(r, h)} Q${x},${yy} ${x + r},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + Math.min(r, h)} V${T + ph} Z` : '';
+      return `<g data-tip="${esc(it.tip)}"><rect x="${L + i * step}" y="${T}" width="${step}" height="${ph}" fill="transparent"/>${path ? `<path d="${path}" fill="${it.color || color}"/>` : ''}
+        ${items.length <= 14 ? `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(it.label)}</text>` : ''}</g>`; }).join('')}
+  </svg>`;
+}
+// Horizontal stacked W/L bars per category
+function stackChart(rows) {
+  if (!rows.length) return '<p class="empty">Nincs adat.</p>';
+  const W = 320, rowH = 30, L = 70, H = rows.length * rowH + 4, pw = W - L - 40;
+  const top = Math.max(...rows.map(r => r.w + r.l)) || 1;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">${rows.map((r, i) => {
+    const y = 4 + i * rowH, ww = r.w / top * pw, lw = r.l / top * pw, gap = ww && lw ? 2 : 0;
+    return `<g data-tip="<b>${esc(r.name)}</b><br>${r.w} győzelem, ${r.l} vereség (${pct(r.w, r.w + r.l)}%)">
+      <rect x="0" y="${y}" width="${W}" height="${rowH - 4}" fill="transparent"/>
+      <text x="${L - 8}" y="${y + 16}" text-anchor="end" font-size="12" fill="var(--ink)">${esc(r.name)}</text>
+      ${ww ? `<rect x="${L}" y="${y + 3}" width="${ww}" height="18" rx="4" fill="var(--win)"/>` : ''}
+      ${lw ? `<rect x="${L + ww + gap}" y="${y + 3}" width="${Math.max(0, lw - gap)}" height="18" rx="4" fill="var(--loss)"/>` : ''}
+      <text x="${L + ww + lw + 6}" y="${y + 16}" font-size="11" fill="var(--muted)">${r.w}–${r.l}</text></g>`; }).join('')}</svg>`;
+}
+// Opponent timeline: set difference per match, diverging around 0
+function diffChart(list) {
+  if (!list.length) return '<p class="empty">Nincs adat.</p>';
+  const items = [...list].reverse();
+  const W = 320, H = 130, L = 26, T = 8, ph = H - T - 20, mid = T + ph / 2, step = (W - L - 6) / items.length, bw = Math.min(22, step - 2);
+  const vals = items.map(m => { const t = setTotals(m); return t.n ? t.sw - t.sl : (m.result === 'W' ? 1 : -1); });
+  const top = Math.max(1, ...vals.map(Math.abs));
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">
+    <line x1="${L}" x2="${W - 6}" y1="${mid}" y2="${mid}" stroke="var(--muted)"/>
+    <text x="${L - 6}" y="${T + 8}" text-anchor="end" font-size="10" fill="var(--muted)">+${top}</text>
+    <text x="${L - 6}" y="${T + ph}" text-anchor="end" font-size="10" fill="var(--muted)">−${top}</text>
+    ${items.map((m, i) => { const v = vals[i], h = Math.abs(v) / top * (ph / 2), x = L + i * step + (step - bw) / 2;
+      return `<g data-tip="${m.date}: <b>${m.result === 'W' ? 'győzelem' : 'vereség'}</b> ${esc(m.score || '')}"><rect x="${L + i * step}" y="${T}" width="${step}" height="${ph}" fill="transparent"/>
+        <rect x="${x}" y="${v >= 0 ? mid - h : mid}" width="${bw}" height="${Math.max(2, h)}" rx="3" fill="${v >= 0 ? 'var(--win)' : 'var(--loss)'}"/></g>`; }).join('')}
+  </svg>`;
+}
+
+// ---- opponent profile ----
+let openOpp = null;
+function renderOpp() {
+  if (!openOpp) { $('#oppCard').hidden = true; return; }
+  const list = matches.filter(m => m.opponent.trim().toLowerCase() === openOpp.toLowerCase()).sort(byDateDesc);
+  if (!list.length) { openOpp = null; $('#oppCard').hidden = true; return; }
+  const w = list.filter(m => m.result === 'W').length, l = list.length - w;
+  const t = list.reduce((a, m) => { const x = setTotals(m); a.sw += x.sw; a.sl += x.sl; a.gw += x.gw; a.gl += x.gl; return a; }, { sw: 0, sl: 0, gw: 0, gl: 0 });
+  let best = 0, run = 0; for (const m of [...list].reverse()) { run = m.result === 'W' ? run + 1 : 0; best = Math.max(best, run); }
+  let worst = 0; run = 0; for (const m of [...list].reverse()) { run = m.result === 'L' ? run + 1 : 0; worst = Math.max(worst, run); }
+  const locs = {}; for (const m of list) { const k = m.location || '—'; (locs[k] ||= [0, 0])[m.result === 'W' ? 0 : 1]++; }
+  $('#oppTitle').textContent = `Profil: ${list[0].opponent.trim()}`;
+  $('#oppStats').innerHTML = [
+    [list.length, 'Meccs'], [`${w}–${l}`, 'Győzelem–Vereség'], [`${pct(w, list.length)}%`, 'Győzelmi arány'],
+    [`${t.sw}–${t.sl}`, 'Szettarány'], [`${t.gw}–${t.gl}`, 'Játékarány'],
+    [best, 'Leghosszabb győzelmi sorozat'], [worst, 'Leghosszabb vereségsorozat'],
+    [Object.entries(locs).map(([k, [a, b]]) => `${esc(k)} ${a}–${b}`).join(', '), 'Helyszínenként'],
+    [list[0].date.replaceAll('-', '.'), 'Utolsó meccs'],
+  ].map(([v, lb]) => `<div class="stat"><div class="v" style="${String(v).length > 8 ? 'font-size:16px' : ''}">${v}</div><div class="l">${lb}</div></div>`).join('');
+  $('#oppChart').innerHTML = diffChart(list);
+  $('#oppList').innerHTML = list.map(m => `<tr><td>${m.date}</td><td class="${m.result}">${m.result === 'W' ? 'Győzelem' : 'Vereség'}</td><td>${esc(m.score)}</td><td>${esc(m.location)}</td><td>${esc(m.notes)}</td></tr>`).join('');
+  $('#oppCard').hidden = false;
+}
+$('#oppClose').onclick = () => { openOpp = null; renderOpp(); };
+
+function render() {
+  migratePallag();
+  renderOpp();
+  renderDoubles();
+  // date range + location filter: applies to every section on the Egyéni tab
+  const from = $('#fFrom').value, to = $('#fTo').value, loc = $('#fLoc').value;
+  const allLocs = [...new Set(['Pallag', 'DEAC', ...matches.map(m => (m.location || '').trim()).filter(Boolean)])];
+  $('#fLoc').innerHTML = '<option value="">Minden helyszín</option>' + allLocs.map(l => `<option ${l === loc ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  const M = matches.filter(m => (!from || m.date >= from) && (!to || m.date <= to) && (!loc || (m.location || '').trim() === loc));
+  $('#fInfo').textContent = (from || to || loc) ? `Szűrve: ${M.length} / ${matches.length} meccs` : '';
+  const sorted = [...M].sort(byDateDesc);
+  const wins = M.filter(m => m.result === 'W').length, total = M.length;
+  // current streak
+  let streak = '—';
+  if (sorted.length) { let n = 0; const r = sorted[0].result; for (const m of sorted) { if (m.result === r) n++; else break; } streak = `${n} ${r === 'W' ? 'győzelem' : 'vereség'}`; }
+  $('#stats').innerHTML = [
+    [total, 'Meccs'], [`${wins}–${total - wins}`, 'Győzelem–Vereség'], [`${pct(wins, total)}%`, 'Győzelmi arány'],
+    [total - wins ? (wins / (total - wins)).toFixed(2) : (wins ? '∞' : '—'), 'Gy/V arány'],
+    [streak, 'Aktuális sorozat'],
+    [huf(M.reduce((t, m) => t + (+m.cost || 0), 0)), 'Összes költség'],
+  ].map(([v, l]) => `<div class="stat"><div class="v" style="${String(v).length > 8 ? 'font-size:18px' : ''}">${v}</div><div class="l">${l}</div></div>`).join('');
+
+  // head to head
+  const opps = {};
+  for (const m of sorted) {
+    const k = m.opponent.trim().toLowerCase();
+    (opps[k] ||= { name: m.opponent.trim(), list: [] }).list.push(m);
+  }
+  const rows = Object.values(opps).map(o => ({ ...o, w: o.list.filter(m => m.result === 'W').length, n: o.list.length }))
+    .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  $('#h2h').innerHTML = rows.length ? rows.map(o => `<tr>
+      <td><a href="#" data-opp="${esc(o.name)}">${esc(o.name)}</a></td><td>${o.n}</td>
+      <td><span class="W">${o.w}</span>–<span class="L">${o.n - o.w}</span></td><td>${pct(o.w, o.n)}%</td>
+      <td><div class="bar"><div style="width:${pct(o.w, o.n)}%"></div></div></td>
+      <td class="form-dots">${o.list.slice(0, 5).map(m => `<span class="${m.result}">${m.result === 'W' ? 'Gy' : 'V'}</span>`).join('')}</td>
+      <td>${o.list[0].date}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Még nincs meccs.</td></tr>';
+  $('#opps').innerHTML = rows.map(o => `<option value="${esc(o.name)}">`).join('');
+
+  // costs
+  const group = keyFn => { const g = {}; for (const m of sorted) { const k = keyFn(m); (g[k] ||= { n: 0, w: 0, c: 0 }); g[k].n++; g[k].c += +m.cost || 0; if (m.result === 'W') g[k].w++; } return g; };
+  const costTable = (g, head, label) => { const e = Object.entries(g); return `<thead><tr><th>${head}</th><th>Meccs</th><th>Gy–V</th><th>Költség</th><th>Átlag / meccs</th></tr></thead><tbody>` +
+    (e.length ? e.map(([k, v]) => `<tr><td>${label(k)}</td><td>${v.n}</td><td>${v.w}–${v.n - v.w}</td><td>${huf(v.c)}</td><td>${huf(v.c / v.n)}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">Még nincs meccs.</td></tr>') + '</tbody>'; };
+  const HONAP = ['január','február','március','április','május','június','július','augusztus','szeptember','október','november','december'];
+  $('#costMonth').innerHTML = costTable(group(m => m.date.slice(0, 7)), 'Hónap', k => `${k.slice(0, 4)}. ${HONAP[+k.slice(5) - 1]}`);
+  const byLoc = group(m => (m.location || '').trim() || '—');
+  $('#costLoc').innerHTML = costTable(Object.fromEntries(Object.entries(byLoc).sort((a, b) => b[1].c - a[1].c)), 'Helyszín', esc);
+
+  // charts
+  const months = Object.entries(group(m => m.date.slice(0, 7))).sort((a, b) => a[0].localeCompare(b[0])).slice(-12);
+  $('#chWin').innerHTML = barChart(months.map(([k, v]) => ({ label: monthLabel(k), value: pct(v.w, v.n),
+    tip: `<b>${k.slice(0, 4)}. ${HONAP[+k.slice(5) - 1]}</b><br>${pct(v.w, v.n)}% (${v.w}–${v.n - v.w})`, color: 'var(--win)' })), { max: 100, fmt: v => v + '%' });
+  $('#chCost').innerHTML = barChart(months.map(([k, v]) => ({ label: monthLabel(k), value: v.c,
+    tip: `<b>${k.slice(0, 4)}. ${HONAP[+k.slice(5) - 1]}</b><br>${huf(v.c)} · ${v.n} meccs` })), { fmt: v => v >= 1000 ? Math.round(v / 1000) + 'e' : Math.round(v) });
+  $('#chLoc').innerHTML = stackChart(Object.entries(byLoc).map(([k, v]) => ({ name: k, w: v.w, l: v.n - v.w })).sort((a, b) => (b.w + b.l) - (a.w + a.l)));
+
+  // history
+  const q = $('#search').value.trim().toLowerCase();
+  const list = sorted.filter(m => (!q || m.opponent.toLowerCase().includes(q) || (m.location || '').toLowerCase().includes(q)));
+  $('#history').innerHTML = list.length ? list.map(m => `<tr>
+      <td>${m.date}</td><td><a href="#" data-opp="${esc(m.opponent.trim())}">${esc(m.opponent)}</a></td><td class="${m.result}">${m.result === 'W' ? 'Győzelem' : 'Vereség'}</td>
+      <td>${esc(m.score)}</td><td>${esc(m.location)}</td><td style="white-space:nowrap">${m.cost ? huf(+m.cost) : ''}</td><td>${esc(m.notes)}</td>
+      <td style="white-space:nowrap"><button class="del" style="color:var(--accent)" data-edit="${m.id}">Szerkesztés</button><button class="del" data-del="${m.id}">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="8" class="empty">Nincs találat.</td></tr>';
+}
+
+function resetForm() {
+  editingId = null; $('#matchForm').reset();
+  $('#matchForm').date.value = new Date().toISOString().slice(0, 10);
+  $('#formTitle').textContent = 'Új meccs'; $('#saveBtn').textContent = 'Mentés'; $('#cancelEdit').hidden = true;
+  fillSets('');
+}
+
+$('#matchForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(e.target));
+  d.opponent = d.opponent.trim();
+  if (editingId) Object.assign(matches.find(m => m.id === editingId), d);
+  else matches.push({ id: Date.now(), ...d });
+  save(); resetForm(); render();
+});
+$('#cancelEdit').onclick = resetForm;
+
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.del && confirm('Törlöd ezt a meccset?')) { matches = matches.filter(m => m.id != t.dataset.del); save(); render(); }
+  if (t.dataset.edit) {
+    const m = matches.find(x => x.id == t.dataset.edit), f = $('#matchForm');
+    for (const k of ['date','opponent','result','score','location','cost','notes']) f[k].value = m[k] || '';
+    if (!f.location.value) f.location.value = 'Pallag';
+    fillSets(m.score); f.result.value = m.result;
+    editingId = m.id; $('#formTitle').textContent = 'Meccs szerkesztése'; $('#saveBtn').textContent = 'Módosítás mentése'; $('#cancelEdit').hidden = false;
+    f.scrollIntoView({ behavior: 'smooth' });
+  }
+  if (t.dataset.opp) { e.preventDefault(); openOpp = t.dataset.opp; renderOpp(); $('#oppCard').scrollIntoView({ behavior: 'smooth' }); }
+});
+$('#fReset').onclick = () => { $('#fFrom').value = $('#fTo').value = $('#fLoc').value = ''; render(); };
+['#search', '#fFrom', '#fTo', '#fLoc'].forEach(s => $(s).addEventListener('input', render));
+
+$('#exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload(), null, 2)], { type: 'application/json' }));
+  a.download = `tenisz-mentes-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+};
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async e => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (!Array.isArray(data) && !data?.matches) throw 0;
+    if (confirm('Betöltöd ezt a fájlt? A jelenlegi adatok felülíródnak.')) { applyPayload(data); save(); render(); }
+  } catch { alert('Érvénytelen fájl.'); }
+  e.target.value = '';
+};
+
+// ---- Páros – fizetés ----
+const ft = n => n.toLocaleString('hu-HU') + ' Ft';
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+$('#dMonth').value = ymd(new Date()).slice(0, 7);
+$('#dDate').value = ymd(new Date());
+const shiftMonth = k => { const [y, m] = $('#dMonth').value.split('-').map(Number); $('#dMonth').value = ymd(new Date(y, m - 1 + k, 1)).slice(0, 7); renderDoubles(); };
+$('#prevMonth').onclick = () => shiftMonth(-1);
+$('#nextMonth').onclick = () => shiftMonth(1);
+$('#dMonth').oninput = renderDoubles;
+const DAYS = ['vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat'];
+const codeForDay = day => (doubles.rates.find(r => r.label.toLowerCase().includes(DAYS[day])) || doubles.rates[0])?.code || '';
+const fixedFor = (p, day) => (doubles.fixed?.[p] || []).includes(day);
+const suggestCode = () => { // pick the rate whose description mentions the weekday
+  const v = $('#dDate').value; if (!v) return;
+  const name = ['vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat'][new Date(v + 'T12:00').getDay()];
+  const pick = doubles.rates.find(r => r.label.toLowerCase().includes(name));
+  if (pick) $('#dDefault').value = pick.code;
+};
+$('#dDate').oninput = suggestCode;
+
+// Automatically adds every Monday and Saturday of a month once (removed ones don't come back)
+function ensureMonth(month) {
+  if (!month) return;
+  doubles.filledMonths ||= [];
+  if (doubles.filledMonths.includes(month)) return;
+  const [y, m] = month.split('-').map(Number);
+  for (let d = new Date(y, m - 1, 1); d.getMonth() === m - 1; d.setDate(d.getDate() + 1)) {
+    const day = d.getDay(), date = ymd(d);
+    if ((day === 1 || day === 6) && !doubles.sessions.some(s => s.date === date))
+      doubles.sessions.push({ id: Date.now() + d.getDate(), date,
+        attend: Object.fromEntries(doubles.players.map(p => [p, fixedFor(p, day) ? codeForDay(day) : ''])) });
+  }
+  doubles.filledMonths.push(month); save();
+}
+
+const BALL_DEFAULTS = { X: '#c6e03a', Y: '#ff9f1c', H: '#4fc3f7' };
+const colorOf = code => doubles.rates.find(r => r.code === code)?.color || BALL_DEFAULTS[code] || '#c6e03a';
+const ball = (color, size = 26) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">
+  <circle cx="12" cy="12" r="11" fill="${color}" stroke="rgba(0,0,0,.25)"/>
+  <path d="M4.2 4.4c3.6 3.9 3.6 11.3 0 15.2M19.8 4.4c-3.6 3.9-3.6 11.3 0 15.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+const rateName = code => doubles.rates.find(r => r.code === code)?.label || code;
+// Price of one player at one session: the frozen price if recorded, otherwise the current rate
+const mult = (s, p) => s.attend[p] ? 1 + (s.guests?.[p] || 0) : 0; // own place + guests paid via this player
+const priceOf = (s, p, rate) => s.attend[p] ? (s.prices?.[p] ?? rate[s.attend[p]] ?? 0) * mult(s, p) : 0;
+// Before a rate changes or is deleted, freeze its current price into every session before today
+function freezePast(code) {
+  const r = doubles.rates.find(x => x.code === code); if (!r) return;
+  const today = ymd(new Date());
+  for (const s of doubles.sessions) if (s.date < today)
+    for (const [p, c] of Object.entries(s.attend)) if (c === code && s.prices?.[p] == null) (s.prices ||= {})[p] = r.cost;
+}
+// One-time: fill in the players' e-mail addresses (only where empty; later edits are kept)
+const SEED_EMAILS = { Laci: 'papplaczko@gmail.com', Csabi: 'hcsdb@hotmail.com', Dezső: 'detoth@gmail.com', Árpi: 'varpa@freemail.hu' };
+function seedEmails() {
+  if (doubles.emailsSeeded) return;
+  doubles.emails ||= {};
+  for (const [p, e] of Object.entries(SEED_EMAILS)) if (!doubles.emails[p]) doubles.emails[p] = e;
+  doubles.emailsSeeded = true; save();
+}
+function renderDoubles() {
+  seedEmails();
+  ensureMonth($('#dMonth').value);
+  const month = $('#dMonth').value, P = doubles.players, rate = Object.fromEntries(doubles.rates.map(r => [r.code, r.cost]));
+  const sess = doubles.sessions.filter(s => s.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
+  $('#dLegend').innerHTML = doubles.rates.map(r => `<span>${ball(colorOf(r.code), 18)}${esc(r.label)} (${ft(r.cost)})</span>`).join('');
+  const cnt = P.map(p => sess.reduce((t, s) => t + mult(s, p), 0));
+  const sum = P.map(p => sess.reduce((t, s) => t + priceOf(s, p, rate), 0));
+  $('#dGrid').innerHTML = `<thead><tr><th>Dátum</th>${P.map(p => `<th>${esc(p)}</th>`).join('')}<th>Összesen</th><th></th></tr></thead>
+    <tbody>${sess.length ? sess.map(s => `<tr><td>${s.date.replaceAll('-', '.')} <span style="color:var(--muted);font-size:12px">${['V','H','K','Sze','Cs','P','Szo'][new Date(s.date + 'T12:00').getDay()]}</span></td>${P.map(p =>
+      `<td><button class="ballbtn ${s.attend[p] ? 'on' : ''}" data-cycle="${s.id}" data-player="${esc(p)}" title="${s.attend[p] ? esc(rateName(s.attend[p])) + ' – ' + ft(priceOf(s, p, rate)) : 'nem jött – kattints a jelöléshez'}">${s.attend[p] ? ball(colorOf(s.attend[p])) : '<span class="off">–</span>'}</button>${s.attend[p] ? `<button class="guest ${s.guests?.[p] ? 'on' : ''}" data-guest="${s.id}" data-player="${esc(p)}" title="${s.guests?.[p] ? 'Vendéget hozott, ő fizeti – kattints a törléshez' : 'Vendéget hozott (+1 fő az ő számláján)'}">${s.guests?.[p] ? '×2' : '+1'}</button>` : ''}</td>`).join('')}
+      <td>${ft(P.reduce((t, p) => t + priceOf(s, p, rate), 0))}</td>
+      <td><button class="del" data-dsdel="${s.id}">✕</button></td></tr>`).join('')
+      : `<tr><td colspan="${P.length + 3}" class="empty">Nincs alkalom ebben a hónapban.</td></tr>`}</tbody>
+    <tfoot><tr><td>alkalom</td>${cnt.map(c => `<td>${c}</td>`).join('')}<td></td><td></td></tr>
+    <tr class="money"><td>Fizetendő</td>${sum.map(v => `<td>${ft(v)}</td>`).join('')}<td>${ft(sum.reduce((a, b) => a + b, 0))}</td><td></td></tr>
+    <tr class="paid"><td>Átutalta</td>${P.map((p, i) => { const on = !!doubles.paid?.[month]?.[p];
+      return `<td>${sum[i] ? `<label class="switch" title="${on ? 'Átutalta' : 'Még nem utalta'}"><input type="checkbox" data-paid="${esc(p)}" ${on ? 'checked' : ''}><span></span></label><div style="color:${on ? 'var(--win)' : 'var(--loss)'}">${on ? 'átutalta' : 'nem utalta'}</div>` : ''}</td>`; }).join('')}
+      <td>${(() => { const open = P.reduce((t, p, i) => t + (sum[i] && !doubles.paid?.[month]?.[p] ? sum[i] : 0), 0); return open ? `<span style="color:var(--loss)">hiányzik: ${ft(open)}</span>` : (sum.some(Boolean) ? '<span style="color:var(--win)">mind rendezve ✓</span>' : ''); })()}</td><td></td></tr></tfoot>`;
+  const cur = $('#dDefault').value;
+  $('#dDefault').innerHTML = doubles.rates.map(r => `<option value="${esc(r.code)}" style="background:${colorOf(r.code)}">● ${esc(r.label)}</option>`).join('');
+  if (cur) $('#dDefault').value = cur; else suggestCode();
+  $('#dPlayers').innerHTML = P.map((p, i) => `<span class="chip"><b>${esc(p)}</b>
+    <input type="email" data-email="${esc(p)}" value="${esc(doubles.emails?.[p] || '')}" placeholder="e-mail cím" style="width:170px;padding:3px 6px;font-size:12px">
+    ${[[1, 'hétfő'], [6, 'szombat']].map(([d, n]) => `<label style="display:inline-flex;gap:3px;color:var(--ink)"><input type="checkbox" data-fixed="${esc(p)}" data-day="${d}" ${fixedFor(p, d) ? 'checked' : ''}>${n}</label>`).join('')}
+    <button class="del" data-pdel="${i}">✕</button></span>`).join('');
+  $('#dRates').innerHTML = '<thead><tr><th>Labda</th><th>Leírás</th><th>Ft / fő</th><th></th></tr></thead><tbody>' +
+    doubles.rates.map((r, i) => `<tr><td><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer" title="Szín módosítása">${ball(colorOf(r.code))}<input type="color" data-rate="${i}" data-f="color" value="${colorOf(r.code)}" style="width:28px;height:24px;padding:0;border:none"></label></td><td><input data-rate="${i}" data-f="label" value="${esc(r.label)}" style="width:100%"></td>
+      <td><input type="number" data-rate="${i}" data-f="cost" value="${r.cost}" style="width:110px"></td><td><button class="del" data-rdel="${i}">✕</button></td></tr>`).join('') + '</tbody>';
+}
+
+$('#addSession').onclick = () => {
+  const date = $('#dDate').value; if (!date) return;
+  const code = $('#dDefault').value;
+  doubles.sessions.push({ id: Date.now(), date, attend: Object.fromEntries(doubles.players.map(p => [p, code])) });
+  $('#dMonth').value = date.slice(0, 7); save(); renderDoubles();
+};
+$('#addPlayer').onclick = () => {
+  const n = $('#newPlayer').value.trim(); if (!n || doubles.players.includes(n)) return;
+  doubles.players.push(n); $('#newPlayer').value = ''; save(); renderDoubles();
+};
+$('#addRate').onclick = () => {
+  const label = $('#rLabel').value.trim(), cost = +$('#rCost').value;
+  if (!label) return alert('Adj meg egy leírást (pl. péntek pálya).');
+  doubles.rates.push({ code: 'R' + Date.now(), label, cost, color: $('#rColor').value });
+  ['#rLabel', '#rCost'].forEach(s => $(s).value = '');
+  save(); renderDoubles();
+};
+$('#tab-doubles').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.sess) { const s = doubles.sessions.find(x => x.id == t.dataset.sess); s.attend[t.dataset.player] = t.value; if (s.prices) delete s.prices[t.dataset.player]; save(); renderDoubles(); }
+  if (t.dataset.email !== undefined && t.dataset.email) {
+    doubles.emails ||= {}; doubles.emails[t.dataset.email] = t.value.trim(); save(); return;
+  }
+  if (t.dataset.paid) { // paid switch, stored per month and player
+    const m = $('#dMonth').value; doubles.paid ||= {}; doubles.paid[m] ||= {};
+    doubles.paid[m][t.dataset.paid] = t.checked; save(); renderDoubles(); return;
+  }
+  if (t.dataset.fixed) { // fixed playing days: update this and future sessions of that weekday
+    const p = t.dataset.fixed, day = +t.dataset.day;
+    doubles.fixed ||= {};
+    const set = new Set(doubles.fixed[p] || []); t.checked ? set.add(day) : set.delete(day); doubles.fixed[p] = [...set];
+    const today = ymd(new Date());
+    for (const s of doubles.sessions) if (s.date >= today && new Date(s.date + 'T12:00').getDay() === day) s.attend[p] = t.checked ? codeForDay(day) : '';
+    save(); renderDoubles();
+  }
+  if (t.dataset.rate) { const r = doubles.rates[t.dataset.rate]; if (t.dataset.f === 'cost') freezePast(r.code); r[t.dataset.f] = t.dataset.f === 'cost' ? +t.value : t.value; save(); renderDoubles(); }
+});
+$('#tab-doubles').addEventListener('click', e => {
+  const g = e.target.closest('[data-guest]');
+  if (g) {
+    const s = doubles.sessions.find(x => x.id == g.dataset.guest), p = g.dataset.player;
+    s.guests ||= {}; s.guests[p] = s.guests[p] ? 0 : 1;
+    save(); renderDoubles(); return;
+  }
+  const cyc = e.target.closest('[data-cycle]');
+  if (cyc) { // click cycles: nem jött → 1st ball → 2nd ball → … → nem jött
+    const s = doubles.sessions.find(x => x.id == cyc.dataset.cycle), p = cyc.dataset.player;
+    const codes = ['', ...doubles.rates.map(r => r.code)];
+    s.attend[p] = codes[(codes.indexOf(s.attend[p] || '') + 1) % codes.length];
+    if (s.prices) delete s.prices[p];
+    if (!s.attend[p] && s.guests) delete s.guests[p];
+    save(); renderDoubles(); return;
+  }
+  const d = e.target.dataset;
+  if (d.dsdel && confirm('Törlöd ezt az alkalmat?')) { doubles.sessions = doubles.sessions.filter(s => s.id != d.dsdel); save(); renderDoubles(); }
+  if (d.pdel && confirm(`Eltávolítod: ${doubles.players[d.pdel]}? (A korábbi alkalmaiból már nem számol díjat.)`)) { doubles.players.splice(d.pdel, 1); save(); renderDoubles(); }
+  if (d.rdel && confirm('Törlöd ezt a díjat? A korábbi alkalmaknál a régi ár megmarad.')) { freezePast(doubles.rates[d.rdel].code); doubles.rates.splice(d.rdel, 1); save(); renderDoubles(); }
+});
+// ---- Gmail draft with the monthly table ----
+const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.compose';
+let gmailToken = null, gmailExp = 0;
+const HONAP_N = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
+function monthMailHtml(month) {
+  const P = doubles.players, rate = Object.fromEntries(doubles.rates.map(r => [r.code, r.cost]));
+  const sess = doubles.sessions.filter(s => s.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
+  const sum = P.map(p => sess.reduce((t, s) => t + priceOf(s, p, rate), 0));
+  const cnt = P.map(p => sess.reduce((t, s) => t + mult(s, p), 0));
+  const cell = 'padding:6px 10px;border:1px solid #dde3d8;text-align:center;font-family:Arial,sans-serif;font-size:13px';
+  const dot = code => `<span style="color:${colorOf(code)};font-size:18px">&#9679;</span>`;
+  const title = `${month.slice(0, 4)}. ${HONAP_N[+month.slice(5) - 1]}`;
+  const rows = sess.filter(s => P.some(p => s.attend[p])).map(s => `<tr><td style="${cell};text-align:left">${s.date.replaceAll('-', '.')} ${['V','H','K','Sze','Cs','P','Szo'][new Date(s.date + 'T12:00').getDay()]}</td>${P.map(p =>
+    `<td style="${cell}">${s.attend[p] ? dot(s.attend[p]) + (s.guests?.[p] ? ' ×2' : '') : '–'}</td>`).join('')}</tr>`).join('');
+  const legend = doubles.rates.map(r => `${dot(r.code)} ${esc(r.label)} – ${ft(r.cost)}/fő`).join('<br>');
+  return { title, html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1d2a1f">
+<p>Sziasztok!</p>
+<p>Itt a ${title} havi páros elszámolás:</p>
+<table style="border-collapse:collapse">
+<thead><tr><th style="${cell};text-align:left;background:#e6e0f0">Dátum</th>${P.map(p => `<th style="${cell};background:#e6e0f0">${esc(p)}</th>`).join('')}</tr></thead>
+<tbody>${rows || `<tr><td style="${cell}" colspan="${P.length + 1}">Nem volt alkalom.</td></tr>`}</tbody>
+<tfoot><tr><td style="${cell};text-align:left;font-weight:bold">alkalom</td>${cnt.map(c => `<td style="${cell};font-weight:bold">${c}</td>`).join('')}</tr>
+<tr><td style="${cell};text-align:left;font-weight:bold;background:#c9f0c1">Fizetendő</td>${sum.map(v => `<td style="${cell};font-weight:bold;background:#c9f0c1">${ft(v)}</td>`).join('')}</tr>
+</tfoot>
+</table>
+<p style="font-size:12px;color:#6b776d">${legend}</p>
+</div>` };
+}
+const b64url = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64 = str => { const b = new TextEncoder().encode(str); let out = ''; for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(out); };
+function buildMime(to, subject, html) {
+  return [`To: ${to}`, `Subject: =?UTF-8?B?${b64(subject)}?=`, 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html).replace(/.{76}/g, '$&\r\n')].join('\r\n');
+}
+function getGmailToken() {
+  return new Promise((res, rej) => {
+    if (gmailToken && Date.now() < gmailExp) return res(gmailToken);
+    if (!window.google?.accounts?.oauth2) return rej(new Error('A Google bejelentkezés nem töltődött be.'));
+    google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID, scope: GMAIL_SCOPE,
+      callback: r => r.error ? rej(new Error(r.error)) : (gmailToken = r.access_token, gmailExp = Date.now() + (r.expires_in - 120) * 1000, res(gmailToken)),
+      error_callback: e => rej(new Error(e.type || 'Bejelentkezés megszakítva')),
+    }).requestAccessToken({ prompt: gmailToken ? '' : 'consent' });
+  });
+}
+$('#mailBtn').onclick = async () => {
+  const month = $('#dMonth').value, P = doubles.players;
+  const rate = Object.fromEntries(doubles.rates.map(r => [r.code, r.cost]));
+  const sess = doubles.sessions.filter(s => s.date.startsWith(month));
+  const involved = P.filter(p => sess.some(s => s.attend[p]));
+  const to = involved.map(p => doubles.emails?.[p]).filter(Boolean);
+  const missing = involved.filter(p => !doubles.emails?.[p]);
+  if (!involved.length) return alert('Ebben a hónapban még nincs bejelölt részvétel.');
+  if (missing.length && !confirm(`Nincs e-mail címe: ${missing.join(', ')}.\nA Játékosok résznél tudod megadni.\n\nFolytatod nélkülük?`)) return;
+  const { title, html } = monthMailHtml(month);
+  try {
+    $('#mailBtn').disabled = true; $('#mailBtn').textContent = 'Piszkozat készül…';
+    const tok = await getGmailToken();
+    const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
+      method: 'POST', headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: { raw: b64url(buildMime(to.join(', '), `Tenisz pályadíjak – ${title}`, html)) } }),
+    });
+    if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+    const d = await r.json();
+    if (!window.open(`https://mail.google.com/mail/u/0/#drafts?compose=${d.message.id}`, '_blank'))
+      alert('A piszkozat elkészült a Gmailben (Piszkozatok mappa).');
+  } catch (e) {
+    alert('Nem sikerült a Gmail piszkozat: ' + e.message + (String(e.message).includes('403') ? '\n\nEngedélyezd a Gmail API-t a Google Cloud Console-ban (lásd SETUP.md).' : ''));
+  } finally { $('#mailBtn').disabled = false; $('#mailBtn').textContent = '✉ Levél a játékosoknak'; }
+};
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  $('#tab-singles').hidden = b.dataset.tab !== 'singles';
+  $('#tab-doubles').hidden = b.dataset.tab !== 'doubles';
+  localStorage.setItem('tennis-tab', b.dataset.tab);
+});
+document.querySelector(`.tabs button[data-tab="${localStorage.getItem('tennis-tab') || 'singles'}"]`).click();
+
+resetForm(); render();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
