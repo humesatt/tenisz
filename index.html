@@ -223,7 +223,7 @@
       <input type="date" id="dDate">
       <select id="dDefault"></select>
       <button id="addSession">+ Alkalom</button>
-      <span style="color:var(--muted);font-size:13px">A hétfői és szombati alkalmak automatikusan bekerülnek. Kattints egy cellára: üres → labdák sorban → üres. Extra alkalomnál mindenki a kiválasztott labdát kapja. A labda melletti „+1” gombbal jelölheted, ha valaki vendéget hozott és ő fizet érte (×2).</span>
+      <span style="color:var(--muted);font-size:13px">A hétfői és szombati alkalmak automatikusan bekerülnek. Kattints egy cellára: üres → labdák sorban → üres. Extra alkalomnál mindenki a kiválasztott labdát kapja. A labda melletti „+1” gombbal jelölheted, ha valaki vendéget hozott és ő fizet érte: egy kattintás ×2, kettő ×3, a harmadik törli.</span>
     </div>
     <div class="row"><div class="legend" id="dLegend"></div>
     </div>
@@ -746,7 +746,7 @@ function renderDoubles() {
   const sum = P.map(p => sess.reduce((t, s) => t + priceOf(s, p, rate), 0));
   $('#dGrid').innerHTML = `<thead><tr><th>Dátum</th>${P.map(p => `<th>${esc(p)}</th>`).join('')}<th>Összesen</th><th></th></tr></thead>
     <tbody>${sess.length ? sess.map(s => `<tr><td>${s.date.replaceAll('-', '.')} <span style="color:var(--muted);font-size:12px">${['V','H','K','Sze','Cs','P','Szo'][new Date(s.date + 'T12:00').getDay()]}</span></td>${P.map(p =>
-      `<td><button class="ballbtn ${s.attend[p] ? 'on' : ''}" data-cycle="${s.id}" data-player="${esc(p)}" title="${s.attend[p] ? esc(rateName(s.attend[p])) + ' – ' + ft(priceOf(s, p, rate)) : 'nem jött – kattints a jelöléshez'}">${s.attend[p] ? ball(colorOf(s.attend[p])) : '<span class="off">–</span>'}</button>${s.attend[p] ? `<button class="guest ${s.guests?.[p] ? 'on' : ''}" data-guest="${s.id}" data-player="${esc(p)}" title="${s.guests?.[p] ? 'Vendéget hozott, ő fizeti – kattints a törléshez' : 'Vendéget hozott (+1 fő az ő számláján)'}">${s.guests?.[p] ? '×2' : '+1'}</button>` : ''}</td>`).join('')}
+      `<td><button class="ballbtn ${s.attend[p] ? 'on' : ''}" data-cycle="${s.id}" data-player="${esc(p)}" title="${s.attend[p] ? esc(rateName(s.attend[p])) + ' – ' + ft(priceOf(s, p, rate)) : 'nem jött – kattints a jelöléshez'}">${s.attend[p] ? ball(colorOf(s.attend[p])) : '<span class="off">–</span>'}</button>${s.attend[p] ? `<button class="guest ${s.guests?.[p] ? 'on' : ''}" data-guest="${s.id}" data-player="${esc(p)}" title="${s.guests?.[p] ? `${s.guests[p]} vendéget hozott, ő fizeti – kattints a ${s.guests[p] < 2 ? 'következőhöz (×3)' : 'törléshez'}` : 'Vendéget hozott (+1 fő az ő számláján)'}">${s.guests?.[p] ? '×' + (s.guests[p] + 1) : '+1'}</button>` : ''}</td>`).join('')}
       <td>${ft(P.reduce((t, p) => t + priceOf(s, p, rate), 0))}</td>
       <td><button class="del" data-dsdel="${s.id}">✕</button></td></tr>`).join('')
       : `<tr><td colspan="${P.length + 3}" class="empty">Nincs alkalom ebben a hónapban.</td></tr>`}</tbody>
@@ -808,7 +808,7 @@ $('#tab-doubles').addEventListener('click', e => {
   const g = e.target.closest('[data-guest]');
   if (g) {
     const s = doubles.sessions.find(x => x.id == g.dataset.guest), p = g.dataset.player;
-    s.guests ||= {}; s.guests[p] = s.guests[p] ? 0 : 1;
+    s.guests ||= {}; s.guests[p] = ((s.guests[p] || 0) + 1) % 3; // +1 → ×2 → ×3 → back to none
     save(); renderDoubles(); return;
   }
   const cyc = e.target.closest('[data-cycle]');
@@ -838,7 +838,7 @@ function monthMailHtml(month) {
   const dot = code => `<span style="color:${colorOf(code)};font-size:18px">&#9679;</span>`;
   const title = `${month.slice(0, 4)}. ${HONAP_N[+month.slice(5) - 1]}`;
   const rows = sess.filter(s => P.some(p => s.attend[p])).map(s => `<tr><td style="${cell};text-align:left">${s.date.replaceAll('-', '.')} ${['V','H','K','Sze','Cs','P','Szo'][new Date(s.date + 'T12:00').getDay()]}</td>${P.map(p =>
-    `<td style="${cell}">${s.attend[p] ? dot(s.attend[p]) + (s.guests?.[p] ? ' ×2' : '') : '–'}</td>`).join('')}</tr>`).join('');
+    `<td style="${cell}">${s.attend[p] ? dot(s.attend[p]) + (s.guests?.[p] ? ' ×' + (s.guests[p] + 1) : '') : '–'}</td>`).join('')}</tr>`).join('');
   const legend = doubles.rates.map(r => `${dot(r.code)} ${esc(r.label)} – ${ft(r.cost)}/fő`).join('<br>');
   return { title, html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1d2a1f">
 <p>Sziasztok!</p>
